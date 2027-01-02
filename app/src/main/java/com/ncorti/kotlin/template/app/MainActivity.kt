@@ -1,9 +1,13 @@
 package com.ncorti.kotlin.template.app
 
 import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.view.inputmethod.EditorInfo
 import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -43,6 +47,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Gestionnaire de téléchargements (musiques, vidéos, PDF, images)
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+            try {
+                val request = DownloadManager.Request(Uri.parse(url))
+                request.setMimeType(mimetype)
+                request.addRequestHeader("User-Agent", userAgent)
+                val nomFichier = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                request.setTitle(nomFichier)
+                request.setDescription("Téléchargement via FlashWeb...")
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nomFichier)
+                val dm = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                dm.enqueue(request)
+                Toast.makeText(this, "Téléchargement lancé : $nomFichier", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Impossible de télécharger ce fichier", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         webView.loadUrl("file:///android_asset/home.html")
 
         urlInput.setOnEditorActionListener { _, actionId, _ ->
@@ -56,6 +79,16 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnForward).setOnClickListener { if (webView.canGoForward()) webView.goForward() }
         findViewById<Button>(R.id.btnHome).setOnClickListener { webView.loadUrl("file:///android_asset/home.html") }
         findViewById<Button>(R.id.btnReload).setOnClickListener { webView.reload() }
+    }
+
+    // Gérer le bouton Retour physique des téléphones Tecno/Infinix
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
+        }
     }
 
     private fun chargerUrl(saisie: String) {
